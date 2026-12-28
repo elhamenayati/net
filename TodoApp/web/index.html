@@ -6,13 +6,15 @@
   <title>Todo</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
+  <script src="/signin.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
   <main>
     <h1>Todo</h1>
+    <p id="who">Signing you in…</p>
 
-    <form id="add-form">
+    <form id="add-form" hidden>
       <input id="title" type="text" placeholder="What needs doing?" aria-label="New todo" autocomplete="off" required>
       <button type="submit">Add</button>
     </form>

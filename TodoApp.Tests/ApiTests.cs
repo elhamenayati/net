@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -5,14 +6,14 @@ namespace TodoApp.Tests;
 
 public class ApiTests
 {
-    // Each step runs in order against the same server.
+    // Each step runs in order against the same server. SignInTests has the sign-in.
     [Fact]
     public async Task Api()
     {
         (string Name, string Method, string Path, string Body, int WantStatus, string WantBody)[] steps =
         [
             ("page is served", "GET", "/", "", 200, "<title>Todo</title>"),
-            ("script is served", "GET", "/app.js", "", 200, "fetch("),
+            ("script is served", "GET", "/app.js", "", 200, "fetchSignedIn("),
             ("style is served", "GET", "/style.css", "", 200, "body {"),
             ("list starts empty", "GET", "/api/todos", "", 200, "[]"),
             ("add", "POST", "/api/todos", """{"title":" milk "}""", 201, """{"id":1,"title":"milk","done":false}"""),
@@ -31,7 +32,8 @@ public class ApiTests
             ("list is empty again", "GET", "/api/todos", "", 200, "[]"),
         ];
 
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(app => app.UseSetting("sign-in", "off"));
         using var client = factory.CreateClient();
 
         foreach (var step in steps)

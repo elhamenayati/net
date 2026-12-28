@@ -63,5 +63,6 @@ li.done span { color: #66747b; text-decoration: line-through; }
 
 li button { border: 0; background: none; color: #a32020; }
 
-#empty { color: #66747b; }
+#empty, #who { color: #66747b; }
+#who { margin: -12px 0 16px; }
 #error { color: #a32020; }
