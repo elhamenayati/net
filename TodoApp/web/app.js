@@ -43,6 +43,7 @@ function renderTodo(todo) {
     run(() => api("DELETE", `/api/todos/${todo.id}`)));
 
   li.append(label, remove);
+  if (session) li.append(renderFiles(todo)); // files need QloudOS
   return li;
 }
 
@@ -58,11 +59,12 @@ async function refresh() {
 // Runs an action, reloads the list, and shows any error on the page.
 async function run(action) {
   errorBox.hidden = true;
+  notice.hidden = true;
   try {
     await action();
     await refresh();
   } catch (err) {
-    errorBox.textContent = err instanceof SignInError ? err.message : `Something went wrong: ${err.message}`;
+    errorBox.textContent = err instanceof QloudosError ? err.message : `Something went wrong: ${err.message}`;
     if (!session) who.hidden = true;
     errorBox.hidden = false;
   }

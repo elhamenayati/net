@@ -1,0 +1,8 @@
+{
+  "schema": "https://qloudos.io/schemas/app-manifest/1.json",
+  "version": "1.1.0",
+  "description": "A shared todo list. People can attach files from QFiles, share them in the Communicator and write a mail about them.",
+  "scopes": ["chat.post", "chat.read", "files.read", "mail.draft", "shares.create"],
+  "permissions": [],
+  "frame": { "capabilities": [] }
+}

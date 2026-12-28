@@ -7,6 +7,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
   <script src="/signin.js" defer></script>
+  <script src="/files.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -20,8 +21,27 @@
     </form>
 
     <p id="error" role="alert" hidden></p>
+    <p id="notice" role="status" hidden></p>
     <ul id="list"></ul>
     <p id="empty" hidden>Nothing to do yet.</p>
   </main>
+
+  <dialog id="share" aria-labelledby="share-title">
+    <form id="share-form">
+      <h2 id="share-title">Share in Communicator</h2>
+      <p id="share-file"></p>
+      <label for="share-search">To</label>
+      <input id="share-search" type="search" placeholder="Search groups and people" autocomplete="off">
+      <ul id="share-list"></ul>
+      <label for="share-text">Message (optional)</label>
+      <textarea id="share-text" rows="2" maxlength="4000"></textarea>
+      <p class="hint">It is sent as you. Whoever gets it can open the file and share it on.</p>
+      <p id="share-error" role="alert" hidden></p>
+      <div class="actions">
+        <button id="share-cancel" type="button">Cancel</button>
+        <button id="share-send" type="submit">Send</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

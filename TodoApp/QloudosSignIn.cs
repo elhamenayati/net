@@ -11,14 +11,14 @@ namespace TodoApp;
 /// <summary>A sign-in the page has started. The page gives the challenge to the desktop.</summary>
 public record SignInStart(string Attempt, string Challenge);
 
-/// <summary>A person's session. The page sends the token with every request.</summary>
-public record Session(string Token, string Name, [property: JsonIgnore] DateTimeOffset Expires);
-
-/// <summary>A sign-in that did not work, with the HTTP status and message for the page.</summary>
-public class SignInException(int status, string message) : Exception(message)
-{
-    public int Status => status;
-}
+/// <summary>
+/// A person's session. The page sends the token with every request. The access
+/// token is for QloudOS's API and never leaves the server.
+/// </summary>
+public record Session(
+    string Token, string Name,
+    [property: JsonIgnore] DateTimeOffset Expires,
+    [property: JsonIgnore] string AccessToken);
 
 /// <summary>
 /// Signs people in with QloudOS and remembers who is signed in.
@@ -68,7 +68,7 @@ public class QloudosSignIn
             foreach (var old in _sessions.Values.Where(s => s.Expires <= now)) _sessions.TryRemove(old.Token, out _);
 
             var lifetime = TimeSpan.FromSeconds(Math.Clamp(token.ExpiresIn, 0, MaxSession.TotalSeconds));
-            var session = new Session(RandomText(), person.Name, now + lifetime);
+            var session = new Session(RandomText(), person.Name, now + lifetime, token.AccessToken);
             _sessions[session.Token] = session;
             return session;
         }
@@ -76,16 +76,16 @@ public class QloudosSignIn
                                   (e is OperationCanceledException && !cancel.IsCancellationRequested))
         {
             _logger.LogError("Sign-in: QloudOS did not answer as expected: {Reason}", e.Message);
-            throw new SignInException(502, "QloudOS could not be reached to sign you in.");
+            throw new QloudosException(502, "QloudOS could not be reached to sign you in.");
         }
     }
 
-    /// <summary>Whether the request comes from somebody who is signed in.</summary>
-    public bool IsSignedIn(HttpRequest request) =>
+    /// <summary>The session of the person who sent the request, or null if nobody is signed in.</summary>
+    public Session? SessionOf(HttpRequest request) =>
         AuthenticationHeaderValue.TryParse(request.Headers.Authorization, out var header)
         && header is { Scheme: "Bearer", Parameter: { } token }
         && _sessions.TryGetValue(token, out var session)
-        && session.Expires > _time.GetUtcNow();
+        && session.Expires > _time.GetUtcNow() ? session : null;
 
     // Trades the desktop's code for the person's access token. QloudOS takes a
     // code once, within a minute, and only from this app.
@@ -107,8 +107,8 @@ public class QloudosSignIn
             var error = (await response.Content.ReadFromJsonAsync<TokenError>(cancel))?.Error;
             _logger.LogWarning("Sign-in: the token was refused: {Status} {Error}", (int)response.StatusCode, error);
             throw error == "invalid_grant"
-                ? new SignInException(401, "The sign-in ran out. Please open the app again.")
-                : new SignInException(502, "QloudOS did not accept the app's sign-in.");
+                ? new QloudosException(401, "The sign-in ran out. Please open the app again.")
+                : new QloudosException(502, "QloudOS did not accept the app's sign-in.");
         }
 
         return await response.Content.ReadFromJsonAsync<TokenAnswer>(cancel) is { AccessToken.Length: > 0 } answer
@@ -118,7 +118,7 @@ public class QloudosSignIn
 
     private async Task<Person> WhoIs(string accessToken, CancellationToken cancel)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, _settings.MeAddress);
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{_settings.ApiAddress}/me");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         using var response = await _http.SendAsync(request, cancel);
         if (!response.IsSuccessStatusCode)
@@ -126,8 +126,8 @@ public class QloudosSignIn
             var code = (await response.Content.ReadFromJsonAsync<Refusal>(cancel))?.Code;
             _logger.LogWarning("Sign-in: the person was refused: {Status} {Code}", (int)response.StatusCode, code);
             throw code == "app_not_granted"
-                ? new SignInException(403, "You have not been given this app in QloudOS.")
-                : new SignInException(502, "QloudOS did not say who you are.");
+                ? new QloudosException(403, "You have not been given this app in QloudOS.")
+                : new QloudosException(502, "QloudOS did not say who you are.");
         }
 
         return await response.Content.ReadFromJsonAsync<Person>(cancel) is { Id.Length: > 0, Name: not null } person

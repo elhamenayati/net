@@ -5,7 +5,7 @@ namespace TodoApp;
 /// app it hosts, in QLOUDOS_* environment variables.
 /// </summary>
 public record QloudosSettings(
-    string Desktop, string TokenAddress, string MeAddress, string RedirectAddress,
+    string Desktop, string TokenAddress, string ApiAddress, string RedirectAddress,
     string ClientId, string KeyId, string KeyFile)
 {
     /// <summary>Reads the settings. Throws if one is missing, so the app never runs open by mistake.</summary>
@@ -26,7 +26,7 @@ public record QloudosSettings(
             // DESKTOP_ORIGIN is only for trying the app with a stand-in for the desktop.
             Desktop: Find("DESKTOP_ORIGIN") ?? $"https://app.{domain}",
             TokenAddress: $"{auth}/oauth2/token",
-            MeAddress: $"{qonnector}/v1/me",
+            ApiAddress: $"{qonnector}/v1",
             RedirectAddress: $"{address}/qloudos/callback",
             ClientId: Find("QLOUDOS_CLIENT_ID") ?? $"app-{Need("QLOUDOS_APP_ID")}",
             KeyId: Need("QLOUDOS_APP_KEY_ID"),

@@ -6,7 +6,7 @@ namespace TodoApp.Tests;
 
 public class ApiTests
 {
-    // Each step runs in order against the same server. SignInTests has the sign-in.
+    // Each step runs in order against the same server. SignInTests and FilesTests have the rest.
     [Fact]
     public async Task Api()
     {
@@ -16,7 +16,7 @@ public class ApiTests
             ("script is served", "GET", "/app.js", "", 200, "fetchSignedIn("),
             ("style is served", "GET", "/style.css", "", 200, "body {"),
             ("list starts empty", "GET", "/api/todos", "", 200, "[]"),
-            ("add", "POST", "/api/todos", """{"title":" milk "}""", 201, """{"id":1,"title":"milk","done":false}"""),
+            ("add", "POST", "/api/todos", """{"title":" milk "}""", 201, """{"id":1,"title":"milk","done":false,"files":[]}"""),
             ("add blank title", "POST", "/api/todos", """{"title":"  "}""", 400, "title is required"),
             ("add without title", "POST", "/api/todos", "{}", 400, "title is required"),
             ("add bad JSON", "POST", "/api/todos", "nope", 400, "invalid JSON"),
@@ -25,7 +25,8 @@ public class ApiTests
             ("mark unknown", "PUT", "/api/todos/99", """{"done":true}""", 404, "not found"),
             ("mark bad id", "PUT", "/api/todos/abc", """{"done":true}""", 400, "must be a number"),
             ("mark bad JSON", "PUT", "/api/todos/1", "nope", 400, "invalid JSON"),
-            ("list has the item", "GET", "/api/todos", "", 200, """[{"id":1,"title":"milk","done":true}]"""),
+            ("list has the item", "GET", "/api/todos", "", 200, """[{"id":1,"title":"milk","done":true,"files":[]}]"""),
+            ("files need QloudOS", "POST", "/api/todos/1/files", """{"fileId":"7319"}""", 404, ""),
             ("delete bad id", "DELETE", "/api/todos/abc", "", 400, "must be a number"),
             ("delete", "DELETE", "/api/todos/1", "", 204, ""),
             ("delete again", "DELETE", "/api/todos/1", "", 404, "not found"),

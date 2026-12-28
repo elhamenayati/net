@@ -11,7 +11,8 @@ namespace TodoApp.Tests;
 
 /// <summary>
 /// Stands in for QloudOS in the tests: its desktop, which gives out codes, its
-/// sign-in service, which checks them, and /v1/me, which says who somebody is.
+/// sign-in service, which checks them, and its API: who somebody is, two files,
+/// and one group and one colleague in the Communicator.
 /// </summary>
 public sealed class FakeQloudos : IAsyncDisposable
 {
@@ -30,6 +31,12 @@ public sealed class FakeQloudos : IAsyncDisposable
 
     /// <summary>What /v1/me refuses everybody with, or null to say who they are.</summary>
     public string? Refusal { get; set; }
+
+    /// <summary>What the files and the Communicator refuse everything with, or null to answer.</summary>
+    public (int Status, string Code)? ApiRefusal { get; set; }
+
+    /// <summary>The messages the Communicator was given, as JSON.</summary>
+    public List<string> Messages { get; } = [];
 
     /// <summary>What was wrong with the last request for a token.</summary>
     public string? Problem { get; private set; }
@@ -60,6 +67,29 @@ public sealed class FakeQloudos : IAsyncDisposable
             if (Refusal is not null) return Results.Json(new { code = Refusal, message = "No." }, statusCode: 403);
             return Results.Json(new { id = "42", name = "Ada", email = "ada@example.test", username = "ada", appPermissions = Array.Empty<string>() });
         });
+
+        _server.MapGet("/v1/files/{id}", (string id, HttpRequest request) => Refuse(request) ?? id switch
+        {
+            "7319" => Results.Json(new { id, title = "Quote", filename = "quote.pdf", mimeType = "application/pdf", size = 9, @sealed = false }),
+            "8000" => Results.Json(new { id, title = "Secret", filename = "secret.pdf", mimeType = "application/pdf", size = 0, @sealed = true }),
+            _ => Results.Json(new { code = "not_found", message = "No." }, statusCode: 404),
+        });
+
+        _server.MapGet("/v1/chat/destinations", (string type, string search, HttpRequest request) => Refuse(request) ?? Results.Json(new
+        {
+            page = 1, perPage = 20, total = 1, totalPages = 1,
+            data = new[] { new { type = "group", id = "2001", name = "Sales" }, new { type = "person", id = "1002", name = "Sam & Co" } }
+                .Where(d => d.type == type && d.name.Contains(search, StringComparison.OrdinalIgnoreCase)),
+        }));
+
+        _server.MapPost("/v1/chat/messages", async (HttpRequest request) =>
+        {
+            if (Refuse(request) is { } refusal) return refusal;
+            var message = await new StreamReader(request.Body).ReadToEndAsync();
+            if (message.Contains("9999")) return Results.Json(new { code = "chat_recipient_not_reached", message = "No." }, statusCode: 403);
+            Messages.Add(message);
+            return Results.Json(new { id = "m1" }, statusCode: 202);
+        });
     }
 
     public static async Task<FakeQloudos> Start()
@@ -75,6 +105,12 @@ public sealed class FakeQloudos : IAsyncDisposable
         var code = Guid.NewGuid().ToString("N");
         _challenges[code] = challenge;
         return code;
+    }
+
+    private IResult? Refuse(HttpRequest request)
+    {
+        if (request.Headers.Authorization != "Bearer token-of-ada") return Results.Json(new { code = "token_invalid" }, statusCode: 401);
+        return ApiRefusal is var (status, code) ? Results.Json(new { code, message = "No." }, statusCode: status) : null;
     }
 
     private string? ProblemWithApp(string clientId, string type, string proof)

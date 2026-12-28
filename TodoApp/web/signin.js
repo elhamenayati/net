@@ -6,8 +6,14 @@ let desktop = null; // sends a request to the desktop, once it has answered
 let session = null; // { token, name }
 let signingIn = null; // the sign-in that is running now, if any
 
-// An error whose message is meant for the person as it is.
-class SignInError extends Error {}
+// An error whose message is meant for the person as it is. "code" is the
+// desktop's own name for it, if it came from there.
+class QloudosError extends Error {
+  constructor(message, code) {
+    super(message);
+    this.code = code;
+  }
+}
 
 // Like fetch, but as the signed-in person. Signs them in first where needed,
 // and once more where the session has run out.
@@ -51,7 +57,7 @@ function post(path, body) {
 
 async function answerOf(res) {
   const data = await res.json();
-  if (!res.ok) throw new SignInError(data.error);
+  if (!res.ok) throw new QloudosError(data.error);
   return data;
 }
 
@@ -63,13 +69,13 @@ function connectToDesktop(desktopOrigin) {
 
   return new Promise((resolve, reject) => {
     if (window.parent === window) {
-      reject(new SignInError("Open this app in QloudOS."));
+      reject(new QloudosError("Open this app in QloudOS."));
       return;
     }
 
     const timer = setTimeout(() => {
       window.removeEventListener("message", onMessage);
-      reject(new SignInError("QloudOS did not answer. Please open the app again."));
+      reject(new QloudosError("QloudOS did not answer. Please open the app again."));
     }, 10_000);
 
     function onMessage(event) {
@@ -90,10 +96,15 @@ function connectToDesktop(desktopOrigin) {
 const refusals = {
   app_not_granted: "You have not been given this app in QloudOS.",
   custom_app_not_live: "This app is switched off in QloudOS.",
-  rate_limited: "Too many sign-ins. Please wait a minute and open the app again.",
+  rate_limited: "Too many requests. Please wait a minute and try again.",
+  scope_not_approved: "An administrator has not approved this for the app yet.",
+  upload_not_allowed: "You may not upload files in QloudOS.",
+  mail_not_allowed: "You may not write mail in QloudOS, or you have no mailbox there.",
+  busy: "Another QloudOS window is already open. Please close it first.",
 };
 
-// Returns a function that sends one request to the desktop and waits for its answer.
+// Returns a function that sends one request to the desktop and waits for its
+// answer: ten seconds, or as long as it takes where the person has to choose.
 function requestsOn(port) {
   const waiting = new Map();
   let lastId = 0;
@@ -103,16 +114,16 @@ function requestsOn(port) {
     waiting.delete(data.id);
   };
 
-  return (method, params = {}) => new Promise((resolve, reject) => {
+  return (method, params = {}, { waitsForPerson = false } = {}) => new Promise((resolve, reject) => {
     const id = String(++lastId);
-    const timer = setTimeout(() => {
+    const timer = waitsForPerson ? null : setTimeout(() => {
       waiting.delete(id);
-      reject(new SignInError("QloudOS did not answer. Please open the app again."));
+      reject(new QloudosError("QloudOS did not answer. Please open the app again."));
     }, 10_000);
     waiting.set(id, (answer) => {
       clearTimeout(timer);
       if (answer.ok) resolve(answer.result);
-      else reject(new SignInError(refusals[answer.error?.code] ?? "QloudOS could not sign you in."));
+      else reject(new QloudosError(refusals[answer.error?.code] ?? "QloudOS could not do this.", answer.error?.code));
     });
     port.postMessage({ id, method, params });
   });
